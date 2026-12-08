@@ -103,6 +103,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _client.auth.resend(
         type: OtpType.signup,
+        emailRedirectTo: 'io.pharmex.app://login-callback/',
         email: email.trim(),
       );
     } catch (e) {
@@ -113,7 +114,10 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> sendPasswordResetEmail(String email) async {
     try {
-      await _client.auth.resetPasswordForEmail(email.trim());
+      await _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: 'io.pharmex.app://login-callback/',
+      );
     } catch (e) {
       throw ErrorMapper.mapException(e);
     }
@@ -184,9 +188,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> updatePassword(String newPassword) async {
     try {
-      await _client.auth.updateUser(
-        UserAttributes(password: newPassword),
-      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
     } catch (e) {
       throw ErrorMapper.mapException(e);
     }
