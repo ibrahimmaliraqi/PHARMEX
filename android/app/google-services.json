@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "999418443951",
+    "project_id": "dawexa-90727",
+    "storage_bucket": "dawexa-90727.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:999418443951:android:90def3dbf94504a8807c5a",
+        "android_client_info": {
+          "package_name": "com.dawexa.pharmacy"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "999418443951-b1lp953ursfr86s9s7krl43vbkgua378.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoY3U6KC_NHDQEsE3mLYNlllYCLsNyLoQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "999418443951-b1lp953ursfr86s9s7krl43vbkgua378.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
