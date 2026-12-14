@@ -78,17 +78,17 @@ class AuthState extends Equatable {
 
   @override
   List<Object?> get props => [
-        status,
-        isBusy,
-        profile,
-        pharmacy,
-        boundDevice,
-        subscription,
-        pendingEmail,
-        blockedDeviceName,
-        error,
-        recoverySubmitted,
-        recoveryAlreadyPending,
-        passwordResetSent,
-      ];
+    status,
+    isBusy,
+    profile,
+    pharmacy,
+    boundDevice,
+    subscription,
+    pendingEmail,
+    blockedDeviceName,
+    error,
+    recoverySubmitted,
+    recoveryAlreadyPending,
+    passwordResetSent,
+  ];
 }
