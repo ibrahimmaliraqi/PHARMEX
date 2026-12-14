@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.dawexa.pharmacy"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

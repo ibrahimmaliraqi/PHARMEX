@@ -28,8 +28,8 @@ class NotificationService {
     this._prefs, {
     FirebaseMessaging? messaging,
     FlutterLocalNotificationsPlugin? localNotifications,
-  })  : _messagingOverride = messaging,
-        _localNotificationsOverride = localNotifications;
+  }) : _messagingOverride = messaging,
+       _localNotificationsOverride = localNotifications;
 
   static const _prefSubscribedKey = 'fcm_topic_subscribed_dawexa_all';
   static const _prefTokenKey = 'fcm_last_subscribed_token';
@@ -85,7 +85,9 @@ class NotificationService {
       await _subscribeToTopicIfNeeded(tokenOverride: newToken);
     });
 
-    _onMessageSub = FirebaseMessaging.onMessage.listen(_showForegroundNotification);
+    _onMessageSub = FirebaseMessaging.onMessage.listen(
+      _showForegroundNotification,
+    );
 
     _onOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       _tapController.add(_payloadFromRemoteMessage(message));
@@ -104,8 +106,8 @@ class NotificationService {
         return _payloadFromRemoteMessage(initialMessage);
       }
 
-      final launchDetails =
-          await _localNotifications.getNotificationAppLaunchDetails();
+      final launchDetails = await _localNotifications
+          .getNotificationAppLaunchDetails();
       if (launchDetails?.didNotificationLaunchApp == true) {
         final payload = launchDetails?.notificationResponse?.payload;
         return NotificationPayload.tryParseJson(payload);
@@ -115,7 +117,9 @@ class NotificationService {
   }
 
   Future<void> _initLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/launcher_icon',
+    );
     const darwinSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -145,7 +149,8 @@ class NotificationService {
       );
       await _localNotifications
           .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.createNotificationChannel(channel);
     }
   }
@@ -161,9 +166,10 @@ class NotificationService {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final androidPlugin = _localNotifications
             .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>();
-        final androidGranted =
-            await androidPlugin?.requestNotificationsPermission();
+              AndroidFlutterLocalNotificationsPlugin
+            >();
+        final androidGranted = await androidPlugin
+            ?.requestNotificationsPermission();
         if (androidGranted == false) {
           return NotificationPermissionStatus.denied;
         }
@@ -171,7 +177,7 @@ class NotificationService {
 
       final allowed =
           settings.authorizationStatus == AuthorizationStatus.authorized ||
-              settings.authorizationStatus == AuthorizationStatus.provisional;
+          settings.authorizationStatus == AuthorizationStatus.provisional;
       return allowed
           ? NotificationPermissionStatus.granted
           : NotificationPermissionStatus.denied;
@@ -213,7 +219,7 @@ class NotificationService {
         channelDescription: dawexaChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
+        icon: '@mipmap/launcher_icon',
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,

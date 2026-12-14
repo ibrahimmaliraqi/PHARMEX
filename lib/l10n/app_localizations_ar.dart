@@ -10,7 +10,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appName => 'PHARMEX';
+  String get appName => 'DAWEXA';
 
   @override
   String get appTagline => 'منصة سحابية متكاملة لإدارة الصيدليات';

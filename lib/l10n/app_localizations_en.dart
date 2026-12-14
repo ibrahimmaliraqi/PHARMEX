@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appName => 'PHARMEX';
+  String get appName => 'DAWEXA';
 
   @override
   String get appTagline => 'Smart Pharmacy SaaS Platform';
