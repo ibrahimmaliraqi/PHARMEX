@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.pharmex"
+    namespace = "com.dawexa.pharmacy"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.pharmex.app"
+        applicationId = "com.dawexa.pharmacy"
         // Minimum SDK 23 required for hardware-backed secure storage and camera barcode scanning.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion

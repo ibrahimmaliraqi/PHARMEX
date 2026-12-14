@@ -33,16 +33,16 @@
             </intent-filter>
 
             <!-- Supabase Deep Link -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
+           <intent-filter>
+    <action android:name="android.intent.action.VIEW" />
 
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
 
-                <data
-                    android:scheme="io.pharmex.app"
-                    android:host="login-callback" />
-            </intent-filter>
+    <data
+        android:scheme="com.dawexa.pharmacy"
+        android:host="login-callback" />
+</intent-filter>
 
         </activity>
 

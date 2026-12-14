@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pharmex/core/constants/app_constants.dart';
 import 'package:pharmex/core/error/app_exception.dart';
@@ -14,12 +16,30 @@ class AuthCubit extends Cubit<AuthState> {
     this._pharmacyRepo,
     this._subscriptionRepo,
     this._prefs,
-  ) : super(const AuthState());
+  ) : super(const AuthState()) {
+    _recoverySub = _authRepo.onPasswordRecovery.listen((_) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.passwordRecovery,
+          isBusy: false,
+          passwordResetSent: false,
+          clearError: true,
+        ),
+      );
+    });
+  }
 
   final AuthRepository _authRepo;
   final PharmacyRepository _pharmacyRepo;
   final SubscriptionRepository _subscriptionRepo;
   final SharedPreferences _prefs;
+  StreamSubscription<bool>? _recoverySub;
+
+  @override
+  Future<void> close() async {
+    await _recoverySub?.cancel();
+    return super.close();
+  }
 
   Future<void> initialize() async {
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
@@ -28,6 +48,9 @@ class AuthCubit extends Cubit<AuthState> {
 
     try {
       final bundle = await _authRepo.restoreSession();
+      if (state.status == AuthStatus.passwordRecovery) {
+        return;
+      }
       if (bundle == null) {
         emit(
           state.copyWith(
@@ -82,8 +105,7 @@ class AuthCubit extends Cubit<AuthState> {
           isBusy: false,
           status: AuthStatus.deviceBlocked,
           blockedDeviceName: e.registeredDeviceName,
-          recoverySubmitted: false,
-          recoveryAlreadyPending: false,
+          clearDeviceChange: true,
           error: e,
         ),
       );
@@ -274,18 +296,35 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> submitDeviceRecoveryRequest(String reason) async {
+  Future<void> requestDeviceChange() async {
     emit(state.copyWith(isBusy: true, clearError: true));
     try {
-      final alreadyPending =
-          await _authRepo.submitDeviceRecoveryRequest(reason: reason);
+      final result = await _authRepo.requestDeviceChange();
       emit(
         state.copyWith(
           isBusy: false,
-          recoverySubmitted: !alreadyPending,
-          recoveryAlreadyPending: alreadyPending,
+          deviceChangeRequestId: result.requestId,
+          deviceChangeEmail: result.email,
+          deviceChangeExpiresAt: result.expiresAt,
+          deviceChangeOtpSent: true,
         ),
       );
+    } catch (e) {
+      emit(state.copyWith(isBusy: false, error: e));
+    }
+  }
+
+  Future<void> verifyDeviceChange(String otpCode) async {
+    final requestId = state.deviceChangeRequestId;
+    if (requestId == null || requestId.isEmpty) return;
+
+    emit(state.copyWith(isBusy: true, clearError: true));
+    try {
+      final bundle = await _authRepo.verifyDeviceChange(
+        requestId: requestId,
+        otpCode: otpCode,
+      );
+      await _applySessionBundle(bundle);
     } catch (e) {
       emit(state.copyWith(isBusy: false, error: e));
     }
@@ -339,6 +378,35 @@ class AuthCubit extends Cubit<AuthState> {
         subscription: sub,
       ),
     );
+  }
+
+  Future<void> completePasswordReset(String newPassword) async {
+    emit(state.copyWith(isBusy: true, clearError: true));
+    try {
+      await _authRepo.updatePassword(newPassword);
+      final bundle = await _authRepo.restoreSession();
+      if (bundle == null) {
+        emit(
+          state.copyWith(
+            status: AuthStatus.unauthenticated,
+            isBusy: false,
+          ),
+        );
+        return;
+      }
+      await _applySessionBundle(bundle);
+    } on DeviceUnauthorizedException catch (e) {
+      emit(
+        state.copyWith(
+          status: AuthStatus.deviceBlocked,
+          blockedDeviceName: e.registeredDeviceName,
+          isBusy: false,
+          error: e,
+        ),
+      );
+    } catch (e) {
+      emit(state.copyWith(isBusy: false, error: e));
+    }
   }
 
   Future<PharmacySubscription> _loadSubscriptionSafely(

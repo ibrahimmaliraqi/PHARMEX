@@ -13,9 +13,6 @@ class AppConstants {
   static const String prefOnboardingSeenKey = 'pharmex_onboarding_seen';
 
   static const String secureDeviceIdKey = 'pharmex_device_id';
-  static const String secureDevicePrivKey = 'pharmex_device_ed25519_priv';
-  static const String secureDevicePubKey = 'pharmex_device_ed25519_pub';
-  static const String secureDeviceTokenKey = 'pharmex_device_token';
 
   static const List<String> dosageForms = [
     'tablet',

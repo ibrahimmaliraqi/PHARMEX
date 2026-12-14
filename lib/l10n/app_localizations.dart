@@ -536,6 +536,78 @@ abstract class AppLocalizations {
   /// **'A device recovery request is already pending administrative review.'**
   String get recoveryRequestAlreadyPending;
 
+  /// No description provided for @sendDeviceChangeRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Device Change Request'**
+  String get sendDeviceChangeRequest;
+
+  /// No description provided for @deviceChangeStepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A verification code will be sent to your registered email address to authorize this device.'**
+  String get deviceChangeStepHint;
+
+  /// No description provided for @deviceChangeOtpSentMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit verification code to {email}. Enter it below to authorize this device.'**
+  String deviceChangeOtpSentMessage(String email);
+
+  /// No description provided for @otpCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification Code (OTP)'**
+  String get otpCodeLabel;
+
+  /// No description provided for @otpCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 6-digit code'**
+  String get otpCodeHint;
+
+  /// No description provided for @verifyDeviceChangeBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Switch Device'**
+  String get verifyDeviceChangeBtn;
+
+  /// No description provided for @resendOtpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend Code'**
+  String get resendOtpCode;
+
+  /// No description provided for @invalidOtpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid 6-digit verification code.'**
+  String get invalidOtpCode;
+
+  /// No description provided for @errorInvalidOrExpiredOtp.
+  ///
+  /// In en, this message translates to:
+  /// **'The verification code is invalid or expired. Please try again or request a new code.'**
+  String get errorInvalidOrExpiredOtp;
+
+  /// No description provided for @errorOtpRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait a moment before requesting another verification code.'**
+  String get errorOtpRateLimited;
+
+  /// No description provided for @errorTooManyOtpAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many incorrect attempts. Please request a new verification code.'**
+  String get errorTooManyOtpAttempts;
+
+  /// No description provided for @deviceChangeSuccessMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This device has been authorized successfully.'**
+  String get deviceChangeSuccessMessage;
+
   /// No description provided for @deviceStatusBound.
   ///
   /// In en, this message translates to:
@@ -1921,6 +1993,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New Password'**
   String get newPasswordLabel;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter and confirm your new password to secure your account.'**
+  String get resetPasswordSubtitle;
+
+  /// No description provided for @saveNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Save New Password'**
+  String get saveNewPassword;
 
   /// No description provided for @passwordUpdated.
   ///

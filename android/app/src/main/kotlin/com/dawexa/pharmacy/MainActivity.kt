@@ -1,4 +1,4 @@
-package com.example.pharmex
+package com.dawexa.pharmacy
 
 import io.flutter.embedding.android.FlutterActivity
 

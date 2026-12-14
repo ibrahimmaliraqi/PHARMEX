@@ -1,90 +1,47 @@
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
+import { constantTimeEqualStrings } from "../_shared/crypto.ts";
 import {
-  computeHmacSha256Hex,
-  constantTimeEqualStrings,
-  generateSecureTokenHex,
-  sha256Hex,
-  verifyEd25519Signature,
-} from "../_shared/crypto.ts";
-import { authenticateRequest } from "../_shared/supabase.ts";
-
-interface ChallengeRequest {
-  action: "challenge";
-}
-
-interface VerifyOrRegisterRequest {
-  action: "verify_or_register";
-  deviceId: string;
-  devicePublicKey: string;
-  deviceFingerprintHash: string;
-  deviceToken?: string;
-  deviceName?: string;
-  platform?: string;
-  osVersion?: string;
-  appVersion?: string;
-  challenge: string;
-  challengeProof: string;
-  signature: string;
-}
-
-interface RecoveryRequestPayload {
-  action: "request_recovery";
-  deviceId: string;
-  deviceName?: string;
-  platform?: string;
-  deviceFingerprintHash?: string;
-  reason: string;
-}
+  authenticateRequest,
+  createAnonAuthClient,
+} from "../_shared/supabase.ts";
 
 interface StatusRequest {
   action: "status";
 }
 
+interface VerifyOrRegisterRequest {
+  action: "verify_or_register";
+  deviceId: string;
+  deviceName?: string;
+  platform?: string;
+  osVersion?: string;
+  appVersion?: string;
+}
+
+interface RequestDeviceChangePayload {
+  action: "request_device_change";
+  deviceId: string;
+  deviceName?: string;
+  platform?: string;
+  osVersion?: string;
+  appVersion?: string;
+}
+
+interface VerifyDeviceChangePayload {
+  action: "verify_device_change";
+  requestId: string;
+  otpCode: string;
+  deviceId: string;
+}
+
 type GuardPayload =
-  | ChallengeRequest
+  | StatusRequest
   | VerifyOrRegisterRequest
-  | RecoveryRequestPayload
-  | StatusRequest;
+  | RequestDeviceChangePayload
+  | VerifyDeviceChangePayload;
 
-const CHALLENGE_TTL_MS = 2 * 60 * 1000;
-
-async function buildChallengeProof(
-  secret: string,
-  userId: string,
-  sessionId: string,
-  challenge: string,
-  expiresAtMs: number,
-): Promise<string> {
-  const payload = `${userId}|${sessionId}|${challenge}|${expiresAtMs}`;
-  const sig = await computeHmacSha256Hex(
-    secret,
-    new TextEncoder().encode(payload),
-  );
-  return `${expiresAtMs}.${sig}`;
-}
-
-async function verifyChallengeProof(
-  secret: string,
-  userId: string,
-  sessionId: string,
-  challenge: string,
-  proof: string,
-): Promise<boolean> {
-  const parts = proof.split(".");
-  if (parts.length !== 2) return false;
-  const expiresAtMs = Number(parts[0]);
-  if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs) {
-    return false;
-  }
-  const expected = await buildChallengeProof(
-    secret,
-    userId,
-    sessionId,
-    challenge,
-    expiresAtMs,
-  );
-  return constantTimeEqualStrings(expected, proof);
-}
+const DEVICE_CHANGE_TTL_MS = 10 * 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -99,15 +56,7 @@ Deno.serve(async (req: Request) => {
     if (!auth) {
       return errorResponse("UNAUTHENTICATED", "Valid session required", 401);
     }
-    if (!auth.sessionId) {
-      return errorResponse(
-        "INVALID_SESSION",
-        "Session identifier missing from JWT",
-        401,
-      );
-    }
 
-    const serviceSecret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const body = (await req.json()) as GuardPayload;
 
     if (body.action === "status") {
@@ -120,180 +69,35 @@ Deno.serve(async (req: Request) => {
         .eq("status", "active")
         .maybeSingle();
 
-      const { data: latestRecovery } = await auth.adminClient
-        .from("device_recovery_requests")
-        .select(
-          "id, requested_device_id, requested_device_name, requested_platform, status, admin_notes, created_at, reviewed_at",
-        )
+      const { data: pendingChange } = await auth.adminClient
+        .from("device_change_requests")
+        .select("id, new_device_id, expires_at, status, created_at")
         .eq("user_id", auth.userId)
-        .order("created_at", { ascending: false })
-        .limit(1)
+        .eq("status", "pending")
         .maybeSingle();
 
       return jsonResponse({
         hasActiveDevice: Boolean(activeDevice),
         device: activeDevice,
-        latestRecovery,
-      });
-    }
-
-    if (body.action === "challenge") {
-      const challenge = generateSecureTokenHex(32);
-      const expiresAtMs = Date.now() + CHALLENGE_TTL_MS;
-      const challengeProof = await buildChallengeProof(
-        serviceSecret,
-        auth.userId,
-        auth.sessionId,
-        challenge,
-        expiresAtMs,
-      );
-
-      const { data: activeDevice } = await auth.adminClient
-        .from("pharmacy_devices")
-        .select("id, device_id, device_name, platform")
-        .eq("user_id", auth.userId)
-        .eq("status", "active")
-        .maybeSingle();
-
-      if (activeDevice) {
-        await auth.adminClient
-          .from("pharmacy_devices")
-          .update({
-            pending_challenge: challenge,
-            pending_challenge_expires_at: new Date(expiresAtMs).toISOString(),
-          })
-          .eq("id", activeDevice.id);
-      }
-
-      return jsonResponse({
-        challenge,
-        challengeProof,
-        expiresAt: new Date(expiresAtMs).toISOString(),
-        hasActiveDevice: Boolean(activeDevice),
-        registeredDeviceName: activeDevice?.device_name ?? null,
-        registeredPlatform: activeDevice?.platform ?? null,
-      });
-    }
-
-    if (body.action === "request_recovery") {
-      const deviceId = (body.deviceId ?? "").trim();
-      const reason = (body.reason ?? "").trim();
-      if (deviceId.length < 8 || reason.length < 3) {
-        return errorResponse(
-          "INVALID_INPUT",
-          "Device ID and recovery reason are required",
-          400,
-        );
-      }
-
-      const { data: profile } = await auth.adminClient
-        .from("profiles")
-        .select("default_pharmacy_id")
-        .eq("id", auth.userId)
-        .maybeSingle();
-
-      const { data: existingPending } = await auth.adminClient
-        .from("device_recovery_requests")
-        .select("id, status, created_at")
-        .eq("user_id", auth.userId)
-        .eq("status", "pending")
-        .maybeSingle();
-
-      if (existingPending) {
-        return jsonResponse({
-          alreadyPending: true,
-          request: existingPending,
-        });
-      }
-
-      const { data: created, error: insertErr } = await auth.adminClient
-        .from("device_recovery_requests")
-        .insert({
-          user_id: auth.userId,
-          pharmacy_id: profile?.default_pharmacy_id ?? null,
-          requested_device_id: deviceId,
-          requested_device_name: (body.deviceName ?? "").trim() || null,
-          requested_platform: (body.platform ?? "").trim() || null,
-          requested_fingerprint_hash:
-            (body.deviceFingerprintHash ?? "").trim() || null,
-          reason,
-          status: "pending",
-        })
-        .select("id, status, created_at")
-        .single();
-
-      if (insertErr) {
-        return errorResponse("RECOVERY_FAILED", insertErr.message, 400);
-      }
-
-      await auth.adminClient.from("security_audit_logs").insert({
-        pharmacy_id: profile?.default_pharmacy_id ?? null,
-        user_id: auth.userId,
-        action: "device_recovery_requested",
-        entity_type: "device_recovery_request",
-        entity_id: created.id,
-        details: {
-          requested_device_id: deviceId,
-          requested_platform: body.platform ?? "unknown",
-        },
-      });
-
-      return jsonResponse({
-        alreadyPending: false,
-        request: created,
+        pendingChange,
       });
     }
 
     if (body.action === "verify_or_register") {
       const deviceId = (body.deviceId ?? "").trim();
-      const devicePublicKey = (body.devicePublicKey ?? "").trim();
-      const fingerprintHash = (body.deviceFingerprintHash ?? "").trim();
-      const deviceToken = (body.deviceToken ?? "").trim();
-      const challenge = (body.challenge ?? "").trim();
-      const challengeProof = (body.challengeProof ?? "").trim();
-      const signature = (body.signature ?? "").trim();
-
-      if (
-        deviceId.length < 8 ||
-        !devicePublicKey ||
-        !fingerprintHash ||
-        !challenge ||
-        !challengeProof ||
-        !signature
-      ) {
+      if (deviceId.length < 4) {
         return errorResponse(
-          "INVALID_DEVICE_PAYLOAD",
-          "Incomplete device verification payload",
+          "INVALID_DEVICE_ID",
+          "Valid Stable Device ID is required",
           400,
         );
       }
 
-      const proofOk = await verifyChallengeProof(
-        serviceSecret,
-        auth.userId,
-        auth.sessionId,
-        challenge,
-        challengeProof,
-      );
-      if (!proofOk) {
+      if (auth.deviceId && !constantTimeEqualStrings(auth.deviceId, deviceId)) {
         return errorResponse(
-          "INVALID_CHALLENGE",
-          "Challenge expired or invalid",
-          401,
-        );
-      }
-
-      const signedMessage = `${challenge}|${auth.userId}|${deviceId}`;
-      const sigOk = await verifyEd25519Signature(
-        devicePublicKey,
-        signedMessage,
-        signature,
-      );
-      if (!sigOk) {
-        return errorResponse(
-          "INVALID_DEVICE_SIGNATURE",
-          "Cryptographic device proof verification failed",
-          403,
+          "DEVICE_HEADER_MISMATCH",
+          "Header device ID does not match payload",
+          400,
         );
       }
 
@@ -310,21 +114,15 @@ Deno.serve(async (req: Request) => {
         .eq("status", "active")
         .maybeSingle();
 
-      // Case 1: First login — register this single authorized device
+      // Case 1: First login — register this Stable Device ID as the single bound device
       if (!activeDevice) {
-        const rawDeviceToken = generateSecureTokenHex(32);
-        const tokenHash = await sha256Hex(rawDeviceToken);
         const nowIso = new Date().toISOString();
-
         const { data: inserted, error: insertError } = await auth.adminClient
           .from("pharmacy_devices")
           .insert({
             user_id: auth.userId,
             pharmacy_id: profile?.default_pharmacy_id ?? null,
             device_id: deviceId,
-            device_public_key: devicePublicKey,
-            device_fingerprint_hash: fingerprintHash,
-            device_token_hash: tokenHash,
             device_name: (body.deviceName ?? "").trim() || "Primary Device",
             platform: (body.platform ?? "").trim() || "unknown",
             os_version: (body.osVersion ?? "").trim() || null,
@@ -345,18 +143,6 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        await auth.adminClient.from("verified_device_sessions").upsert(
-          {
-            user_id: auth.userId,
-            device_record_id: inserted.id,
-            auth_session_id: auth.sessionId,
-            verified_at: nowIso,
-            last_seen_at: nowIso,
-            revoked_at: null,
-          },
-          { onConflict: "auth_session_id" },
-        );
-
         await auth.adminClient.from("security_audit_logs").insert({
           pharmacy_id: profile?.default_pharmacy_id ?? null,
           user_id: auth.userId,
@@ -373,58 +159,17 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({
           status: "registered",
           verified: true,
-          deviceToken: rawDeviceToken,
           device: inserted,
         });
       }
 
-      // Case 2: Account already bound — enforce strict cryptographic & DB validation
-      const pendingChallenge = String(activeDevice.pending_challenge ?? "");
-      const pendingExpiry = activeDevice.pending_challenge_expires_at
-        ? new Date(activeDevice.pending_challenge_expires_at).getTime()
-        : 0;
-
-      // Clear challenge immediately so it cannot be replayed
-      await auth.adminClient
-        .from("pharmacy_devices")
-        .update({
-          pending_challenge: null,
-          pending_challenge_expires_at: null,
-        })
-        .eq("id", activeDevice.id);
-
-      const challengeMatchesDb =
-        pendingChallenge.length > 0 &&
-        constantTimeEqualStrings(pendingChallenge, challenge) &&
-        Date.now() <= pendingExpiry;
-
-      const deviceIdMatches = constantTimeEqualStrings(
+      // Case 2: Compare incoming Stable Device ID against the active registered device
+      const matches = constantTimeEqualStrings(
         String(activeDevice.device_id),
         deviceId,
       );
-      const publicKeyMatches = constantTimeEqualStrings(
-        String(activeDevice.device_public_key),
-        devicePublicKey,
-      );
-      const tokenHashMatches =
-        deviceToken.length > 0 &&
-        constantTimeEqualStrings(
-          String(activeDevice.device_token_hash),
-          await sha256Hex(deviceToken),
-        );
 
-      const authorized =
-        challengeMatchesDb &&
-        deviceIdMatches &&
-        publicKeyMatches &&
-        tokenHashMatches;
-
-      if (!authorized) {
-        await auth.adminClient
-          .from("verified_device_sessions")
-          .update({ revoked_at: new Date().toISOString() })
-          .eq("auth_session_id", auth.sessionId);
-
+      if (!matches) {
         await auth.adminClient.from("security_audit_logs").insert({
           pharmacy_id:
             activeDevice.pharmacy_id ?? profile?.default_pharmacy_id ?? null,
@@ -436,30 +181,21 @@ Deno.serve(async (req: Request) => {
             attempted_device_id: deviceId,
             attempted_platform: body.platform ?? "unknown",
             attempted_device_name: body.deviceName ?? "unknown",
-            device_id_matches: deviceIdMatches,
-            public_key_matches: publicKeyMatches,
-            token_matches: tokenHashMatches,
-            challenge_matches_db: challengeMatchesDb,
           },
         });
 
-        // Keep verified_device_sessions unverified (revoked) so RLS blocks all data access,
-        // while permitting the user to submit a controlled recovery request on DeviceBlockedPage.
         return errorResponse(
           "DEVICE_UNAUTHORIZED",
-          "This account is bound to another device.",
+          "This account is linked to another device.",
           403,
           {
             registeredDeviceName: activeDevice.device_name,
             registeredPlatform: activeDevice.platform,
-            sameFingerprintReinstall: constantTimeEqualStrings(
-              String(activeDevice.device_fingerprint_hash),
-              fingerprintHash,
-            ),
           },
         );
       }
 
+      // Matching Stable Device ID — allow immediate entry (handles re-login & reinstall)
       const nowIso = new Date().toISOString();
       const { data: updatedDevice } = await auth.adminClient
         .from("pharmacy_devices")
@@ -467,8 +203,7 @@ Deno.serve(async (req: Request) => {
           last_verified_at: nowIso,
           pharmacy_id:
             activeDevice.pharmacy_id ?? profile?.default_pharmacy_id ?? null,
-          os_version:
-            (body.osVersion ?? "").trim() || activeDevice.os_version,
+          os_version: (body.osVersion ?? "").trim() || activeDevice.os_version,
           app_version:
             (body.appVersion ?? "").trim() || activeDevice.app_version,
         })
@@ -478,22 +213,243 @@ Deno.serve(async (req: Request) => {
         )
         .single();
 
-      await auth.adminClient.from("verified_device_sessions").upsert(
-        {
-          user_id: auth.userId,
-          device_record_id: activeDevice.id,
-          auth_session_id: auth.sessionId,
-          verified_at: nowIso,
-          last_seen_at: nowIso,
-          revoked_at: null,
-        },
-        { onConflict: "auth_session_id" },
-      );
-
       return jsonResponse({
         status: "verified",
         verified: true,
         device: updatedDevice,
+      });
+    }
+
+    if (body.action === "request_device_change") {
+      const deviceId = (body.deviceId ?? "").trim();
+      if (deviceId.length < 4) {
+        return errorResponse(
+          "INVALID_DEVICE_ID",
+          "Valid Stable Device ID is required",
+          400,
+        );
+      }
+      if (!auth.email) {
+        return errorResponse(
+          "EMAIL_REQUIRED",
+          "User account email is required for verification",
+          400,
+        );
+      }
+
+      const { data: activeDevice } = await auth.adminClient
+        .from("pharmacy_devices")
+        .select("device_id, pharmacy_id")
+        .eq("user_id", auth.userId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      const { data: profile } = await auth.adminClient
+        .from("profiles")
+        .select("default_pharmacy_id")
+        .eq("id", auth.userId)
+        .maybeSingle();
+
+      // Cancel any previous pending requests so only the latest request is valid
+      await auth.adminClient
+        .from("device_change_requests")
+        .update({ status: "cancelled" })
+        .eq("user_id", auth.userId)
+        .eq("status", "pending");
+
+      const nowMs = Date.now();
+      const expiresAtIso = new Date(nowMs + DEVICE_CHANGE_TTL_MS).toISOString();
+
+      const { data: createdRequest, error: insertErr } = await auth.adminClient
+        .from("device_change_requests")
+        .insert({
+          user_id: auth.userId,
+          pharmacy_id:
+            activeDevice?.pharmacy_id ?? profile?.default_pharmacy_id ?? null,
+          email: auth.email,
+          old_device_id: activeDevice?.device_id ?? null,
+          new_device_id: deviceId,
+          new_device_name: (body.deviceName ?? "").trim() || "New Device",
+          new_platform: (body.platform ?? "").trim() || "unknown",
+          new_os_version: (body.osVersion ?? "").trim() || null,
+          new_app_version: (body.appVersion ?? "").trim() || null,
+          otp_sent_at: new Date(nowMs).toISOString(),
+          expires_at: expiresAtIso,
+          status: "pending",
+        })
+        .select("id, expires_at")
+        .single();
+
+      if (insertErr || !createdRequest) {
+        return errorResponse(
+          "REQUEST_CREATE_FAILED",
+          insertErr?.message ?? "Could not create device change request",
+          500,
+        );
+      }
+
+      // Send 6-digit OTP to the user's registered email via Supabase Auth
+      const otpClient = createAnonAuthClient();
+      const { error: otpError } = await otpClient.auth.signInWithOtp({
+        email: auth.email,
+        options: {
+          shouldCreateUser: false,
+        },
+      });
+
+      if (otpError) {
+        await auth.adminClient
+          .from("device_change_requests")
+          .update({ status: "cancelled" })
+          .eq("id", createdRequest.id);
+
+        const isRateLimit =
+          otpError.message.toLowerCase().includes("rate limit") ||
+          otpError.status === 429;
+        return errorResponse(
+          isRateLimit ? "OTP_RATE_LIMITED" : "OTP_SEND_FAILED",
+          otpError.message,
+          isRateLimit ? 429 : 502,
+        );
+      }
+
+      await auth.adminClient.from("security_audit_logs").insert({
+        pharmacy_id:
+          activeDevice?.pharmacy_id ?? profile?.default_pharmacy_id ?? null,
+        user_id: auth.userId,
+        action: "device_change_otp_sent",
+        entity_type: "device_change_request",
+        entity_id: createdRequest.id,
+        details: {
+          new_device_id: deviceId,
+          new_platform: body.platform ?? "unknown",
+        },
+      });
+
+      return jsonResponse({
+        requestId: createdRequest.id,
+        email: auth.email,
+        expiresAt: createdRequest.expires_at,
+      });
+    }
+
+    if (body.action === "verify_device_change") {
+      const requestId = (body.requestId ?? "").trim();
+      const otpCode = (body.otpCode ?? "").trim();
+      const deviceId = (body.deviceId ?? "").trim();
+
+      if (!requestId || otpCode.length < 6 || deviceId.length < 4) {
+        return errorResponse(
+          "INVALID_INPUT",
+          "Request ID, 6-digit verification code, and Device ID are required",
+          400,
+        );
+      }
+
+      const { data: changeReq } = await auth.adminClient
+        .from("device_change_requests")
+        .select("*")
+        .eq("id", requestId)
+        .eq("user_id", auth.userId)
+        .maybeSingle();
+
+      if (!changeReq) {
+        return errorResponse(
+          "DEVICE_CHANGE_REQUEST_NOT_FOUND",
+          "Device change request not found",
+          404,
+        );
+      }
+
+      if (changeReq.status !== "pending") {
+        return errorResponse(
+          "DEVICE_CHANGE_ALREADY_USED",
+          "This verification request has already been used or cancelled",
+          409,
+        );
+      }
+
+      if (new Date(changeReq.expires_at).getTime() <= Date.now()) {
+        await auth.adminClient
+          .from("device_change_requests")
+          .update({ status: "expired" })
+          .eq("id", changeReq.id);
+        return errorResponse(
+          "OTP_EXPIRED",
+          "Verification code has expired. Please request a new code.",
+          400,
+        );
+      }
+
+      if (!constantTimeEqualStrings(String(changeReq.new_device_id), deviceId)) {
+        return errorResponse(
+          "DEVICE_ID_MISMATCH",
+          "Device ID does not match the device that initiated this request",
+          403,
+        );
+      }
+
+      if (Number(changeReq.attempt_count ?? 0) >= MAX_OTP_ATTEMPTS) {
+        await auth.adminClient
+          .from("device_change_requests")
+          .update({ status: "expired" })
+          .eq("id", changeReq.id);
+        return errorResponse(
+          "TOO_MANY_ATTEMPTS",
+          "Too many invalid attempts. Please request a new verification code.",
+          429,
+        );
+      }
+
+      // Increment attempt counter before verifying OTP
+      await auth.adminClient
+        .from("device_change_requests")
+        .update({ attempt_count: Number(changeReq.attempt_count ?? 0) + 1 })
+        .eq("id", changeReq.id);
+
+      // Verify OTP on the server against Supabase Auth
+      const verifyClient = createAnonAuthClient();
+      const { data: verifyData, error: verifyError } =
+        await verifyClient.auth.verifyOtp({
+          email: auth.email,
+          token: otpCode,
+          type: "email",
+        });
+
+      if (
+        verifyError ||
+        !verifyData?.user ||
+        verifyData.user.id !== auth.userId
+      ) {
+        return errorResponse(
+          "INVALID_OTP",
+          "Invalid or expired verification code",
+          400,
+        );
+      }
+
+      // Atomically swap active device inside PostgreSQL transaction
+      const { data: newDevice, error: rpcError } = await auth.adminClient.rpc(
+        "complete_device_change",
+        {
+          p_user_id: auth.userId,
+          p_request_id: requestId,
+          p_new_device_id: deviceId,
+        },
+      );
+
+      if (rpcError) {
+        return errorResponse(
+          "DEVICE_CHANGE_FAILED",
+          rpcError.message,
+          400,
+        );
+      }
+
+      return jsonResponse({
+        status: "device_changed",
+        verified: true,
+        device: newDevice,
       });
     }
 

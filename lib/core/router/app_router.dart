@@ -13,6 +13,7 @@ import 'package:pharmex/presentation/auth/pages/login_page.dart';
 import 'package:pharmex/presentation/auth/pages/onboarding_page.dart';
 import 'package:pharmex/presentation/auth/pages/pharmacy_setup_page.dart';
 import 'package:pharmex/presentation/auth/pages/register_page.dart';
+import 'package:pharmex/presentation/auth/pages/reset_password_page.dart';
 import 'package:pharmex/presentation/auth/pages/splash_page.dart';
 import 'package:pharmex/presentation/dashboard/pages/dashboard_page.dart';
 import 'package:pharmex/presentation/inventory/pages/expiry_management_page.dart';
@@ -81,6 +82,11 @@ class AppRouter {
           if (publicAuthRoutes.contains(loc)) return null;
           return AppRoutes.login;
 
+        case AuthStatus.passwordRecovery:
+          return loc == AppRoutes.resetPassword
+              ? null
+              : AppRoutes.resetPassword;
+
         case AuthStatus.deviceBlocked:
           return loc == AppRoutes.deviceBlocked
               ? null
@@ -100,6 +106,7 @@ class AppRouter {
               loc == AppRoutes.onboarding ||
               loc == AppRoutes.deviceBlocked ||
               loc == AppRoutes.pharmacySetup ||
+              loc == AppRoutes.resetPassword ||
               publicAuthRoutes.contains(loc)) {
             return AppRoutes.dashboard;
           }
@@ -126,6 +133,10 @@ class AppRouter {
       GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (_, _) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        builder: (_, _) => const ResetPasswordPage(),
       ),
       GoRoute(
         path: AppRoutes.deviceBlocked,

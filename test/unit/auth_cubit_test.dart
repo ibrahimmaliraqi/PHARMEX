@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -43,8 +45,16 @@ void main() {
 
   const sampleDevice = BoundDeviceInfo(
     id: 'dev-rec-1',
-    deviceId: 'device-uuid-1234',
+    deviceId: 'stable-device-1',
     deviceName: 'Pixel 8',
+    platform: 'android',
+    status: 'active',
+  );
+
+  const newDevice = BoundDeviceInfo(
+    id: 'dev-rec-2',
+    deviceId: 'stable-device-2',
+    deviceName: 'Galaxy S25',
     platform: 'android',
     status: 'active',
   );
@@ -67,6 +77,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     authRepo = MockAuthRepository();
+    when(() => authRepo.onPasswordRecovery)
+        .thenAnswer((_) => const Stream.empty());
     pharmacyRepo = MockPharmacyRepository();
     subRepo = MockSubscriptionRepository();
   });
@@ -81,6 +93,59 @@ void main() {
       await cubit.initialize();
 
       expect(cubit.state.status, AuthStatus.needsOnboarding);
+      await cubit.close();
+    });
+
+    test('Scenario 1: authorized device login enters authenticated directly',
+        () async {
+      when(
+        () => authRepo.signIn(
+          email: 'ali@pharmex.iq',
+          password: 'password123',
+        ),
+      ).thenAnswer(
+        (_) async => const AuthSessionBundle(
+          profile: sampleProfile,
+          pharmacy: samplePharmacy,
+          boundDevice: sampleDevice,
+        ),
+      );
+      when(() => subRepo.getCurrentSubscription('pharm-1'))
+          .thenAnswer((_) async => activeSub);
+
+      final cubit = buildCubit();
+      await cubit.signIn(email: 'ali@pharmex.iq', password: 'password123');
+
+      expect(cubit.state.status, AuthStatus.authenticated);
+      expect(cubit.state.boundDevice?.deviceId, 'stable-device-1');
+      await cubit.close();
+    });
+
+    test('Scenario 2: logout then login on same device succeeds without verification',
+        () async {
+      when(() => authRepo.signOut()).thenAnswer((_) async {});
+      when(
+        () => authRepo.signIn(
+          email: 'ali@pharmex.iq',
+          password: 'password123',
+        ),
+      ).thenAnswer(
+        (_) async => const AuthSessionBundle(
+          profile: sampleProfile,
+          pharmacy: samplePharmacy,
+          boundDevice: sampleDevice,
+        ),
+      );
+      when(() => subRepo.getCurrentSubscription('pharm-1'))
+          .thenAnswer((_) async => activeSub);
+
+      final cubit = buildCubit();
+      await cubit.signOut();
+      expect(cubit.state.status, AuthStatus.unauthenticated);
+
+      await cubit.signIn(email: 'ali@pharmex.iq', password: 'password123');
+      expect(cubit.state.status, AuthStatus.authenticated);
+      expect(cubit.state.deviceChangeOtpSent, isFalse);
       await cubit.close();
     });
 
@@ -106,7 +171,8 @@ void main() {
       await cubit.close();
     });
 
-    test('signIn on unauthorized device moves to deviceBlocked state', () async {
+    test('Scenario 4: login on new device moves to deviceBlocked state',
+        () async {
       when(
         () => authRepo.signIn(
           email: 'ali@pharmex.iq',
@@ -115,7 +181,7 @@ void main() {
       ).thenThrow(
         const DeviceUnauthorizedException(
           message: 'Blocked',
-          registeredDeviceName: 'Samsung S24',
+          registeredDeviceName: 'Pixel 8',
           registeredPlatform: 'android',
         ),
       );
@@ -124,20 +190,129 @@ void main() {
       await cubit.signIn(email: 'ali@pharmex.iq', password: 'password123');
 
       expect(cubit.state.status, AuthStatus.deviceBlocked);
-      expect(cubit.state.blockedDeviceName, 'Samsung S24');
+      expect(cubit.state.blockedDeviceName, 'Pixel 8');
       await cubit.close();
     });
 
-    test('submitDeviceRecoveryRequest sets recoverySubmitted flag', () async {
-      when(
-        () => authRepo.submitDeviceRecoveryRequest(reason: 'Reinstalled app'),
-      ).thenAnswer((_) async => false);
+    test('Scenario 5: requestDeviceChange sends OTP and stores request metadata',
+        () async {
+      when(() => authRepo.requestDeviceChange()).thenAnswer(
+        (_) async => DeviceChangeRequestResult(
+          requestId: 'req-123',
+          email: 'ali@pharmex.iq',
+          expiresAt: DateTime(2026, 12, 14, 14, 0),
+        ),
+      );
 
       final cubit = buildCubit();
-      await cubit.submitDeviceRecoveryRequest('Reinstalled app');
+      await cubit.requestDeviceChange();
 
-      expect(cubit.state.recoverySubmitted, isTrue);
-      expect(cubit.state.recoveryAlreadyPending, isFalse);
+      expect(cubit.state.deviceChangeOtpSent, isTrue);
+      expect(cubit.state.deviceChangeRequestId, 'req-123');
+      expect(cubit.state.deviceChangeEmail, 'ali@pharmex.iq');
+      await cubit.close();
+    });
+
+    test('Scenario 6 & 7: wrong or expired OTP rejects verification and preserves error',
+        () async {
+      when(() => authRepo.requestDeviceChange()).thenAnswer(
+        (_) async => DeviceChangeRequestResult(
+          requestId: 'req-123',
+          email: 'ali@pharmex.iq',
+          expiresAt: DateTime(2026, 12, 14, 14, 0),
+        ),
+      );
+      when(
+        () => authRepo.verifyDeviceChange(
+          requestId: 'req-123',
+          otpCode: '000000',
+        ),
+      ).thenThrow(const AppException('INVALID_OTP', 'Invalid code'));
+      when(
+        () => authRepo.verifyDeviceChange(
+          requestId: 'req-123',
+          otpCode: '111111',
+        ),
+      ).thenThrow(const AppException('OTP_EXPIRED', 'Code expired'));
+
+      final cubit = buildCubit();
+      await cubit.requestDeviceChange();
+
+      await cubit.verifyDeviceChange('000000');
+      expect(cubit.state.error, isA<AppException>());
+      expect((cubit.state.error as AppException).code, 'INVALID_OTP');
+
+      await cubit.verifyDeviceChange('111111');
+      expect((cubit.state.error as AppException).code, 'OTP_EXPIRED');
+      await cubit.close();
+    });
+
+    test('Scenario 8, 9, 10: valid OTP activates new device, old device blocked, OTP reuse rejected',
+        () async {
+      when(() => authRepo.requestDeviceChange()).thenAnswer(
+        (_) async => DeviceChangeRequestResult(
+          requestId: 'req-123',
+          email: 'ali@pharmex.iq',
+          expiresAt: DateTime(2026, 12, 14, 14, 0),
+        ),
+      );
+      when(
+        () => authRepo.verifyDeviceChange(
+          requestId: 'req-123',
+          otpCode: '654321',
+        ),
+      ).thenAnswer(
+        (_) async => const AuthSessionBundle(
+          profile: sampleProfile,
+          pharmacy: samplePharmacy,
+          boundDevice: newDevice,
+        ),
+      );
+      when(() => subRepo.getCurrentSubscription('pharm-1'))
+          .thenAnswer((_) async => activeSub);
+
+      final cubit = buildCubit();
+      await cubit.requestDeviceChange();
+      await cubit.verifyDeviceChange('654321');
+
+      expect(cubit.state.status, AuthStatus.authenticated);
+      expect(cubit.state.boundDevice?.deviceId, 'stable-device-2');
+      expect(cubit.state.deviceChangeOtpSent, isFalse);
+
+      // Scenario 10: Attempting to reuse same OTP requestId fails
+      final reuseCubit = buildCubit();
+      await reuseCubit.requestDeviceChange();
+      when(
+        () => authRepo.verifyDeviceChange(
+          requestId: 'req-123',
+          otpCode: '654321',
+        ),
+      ).thenThrow(
+        const AppException('DEVICE_CHANGE_ALREADY_USED', 'Already used'),
+      );
+      await reuseCubit.verifyDeviceChange('654321');
+      expect(
+        (reuseCubit.state.error as AppException).code,
+        'DEVICE_CHANGE_ALREADY_USED',
+      );
+      await reuseCubit.close();
+
+      // Scenario 9: Returning to old device after switch is blocked
+      when(
+        () => authRepo.signIn(
+          email: 'ali@pharmex.iq',
+          password: 'password123',
+        ),
+      ).thenThrow(
+        const DeviceUnauthorizedException(
+          message: 'Blocked',
+          registeredDeviceName: 'Galaxy S25',
+          registeredPlatform: 'android',
+        ),
+      );
+      await cubit.signIn(email: 'ali@pharmex.iq', password: 'password123');
+      expect(cubit.state.status, AuthStatus.deviceBlocked);
+      expect(cubit.state.blockedDeviceName, 'Galaxy S25');
       await cubit.close();
     });
 
@@ -179,5 +354,35 @@ void main() {
         const AuthState(status: AuthStatus.unauthenticated, isBusy: false),
       ],
     );
+
+    test('passwordRecovery stream opens reset state and completePasswordReset authenticates',
+        () async {
+      final recoveryController = StreamController<bool>();
+      when(() => authRepo.onPasswordRecovery)
+          .thenAnswer((_) => recoveryController.stream);
+      when(() => authRepo.updatePassword('NewPass123!'))
+          .thenAnswer((_) async {});
+      when(() => authRepo.restoreSession()).thenAnswer(
+        (_) async => const AuthSessionBundle(
+          profile: sampleProfile,
+          pharmacy: samplePharmacy,
+          boundDevice: sampleDevice,
+        ),
+      );
+      when(() => subRepo.getCurrentSubscription('pharm-1'))
+          .thenAnswer((_) async => activeSub);
+
+      final cubit = buildCubit();
+      recoveryController.add(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.status, AuthStatus.passwordRecovery);
+
+      await cubit.completePasswordReset('NewPass123!');
+      expect(cubit.state.status, AuthStatus.authenticated);
+
+      await recoveryController.close();
+      await cubit.close();
+    });
   });
 }

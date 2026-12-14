@@ -22,7 +22,21 @@ class AuthSessionBundle {
   final BoundDeviceInfo? boundDevice;
 }
 
+class DeviceChangeRequestResult {
+  const DeviceChangeRequestResult({
+    required this.requestId,
+    required this.email,
+    required this.expiresAt,
+  });
+
+  final String requestId;
+  final String email;
+  final DateTime expiresAt;
+}
+
 abstract class AuthRepository {
+  Stream<bool> get onPasswordRecovery;
+
   Future<AuthSessionBundle?> restoreSession();
 
   Future<AuthSessionBundle> signIn({
@@ -44,7 +58,12 @@ abstract class AuthRepository {
 
   Future<void> signOut();
 
-  Future<bool> submitDeviceRecoveryRequest({required String reason});
+  Future<DeviceChangeRequestResult> requestDeviceChange();
+
+  Future<AuthSessionBundle> verifyDeviceChange({
+    required String requestId,
+    required String otpCode,
+  });
 
   Future<UserProfile> updateProfile({
     required String fullName,

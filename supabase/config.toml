@@ -22,9 +22,6 @@ enable_confirmations = true
 [functions.device-guard]
 verify_jwt = false
 
-[functions.admin-device-reset]
-verify_jwt = false
-
 [functions.create-wayl-payment]
 verify_jwt = false
 

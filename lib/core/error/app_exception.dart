@@ -24,12 +24,10 @@ class DeviceUnauthorizedException extends AppException {
     required String message,
     this.registeredDeviceName,
     this.registeredPlatform,
-    this.sameFingerprintReinstall = false,
   }) : super('DEVICE_UNAUTHORIZED', message);
 
   final String? registeredDeviceName;
   final String? registeredPlatform;
-  final bool sameFingerprintReinstall;
 }
 
 class SubscriptionRequiredException extends AppException {

@@ -1,5 +1,5 @@
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
-import { authenticateRequest } from "../_shared/supabase.ts";
+import { authenticateRequest, verifyActiveDevice } from "../_shared/supabase.ts";
 import { createWaylPaymentLink } from "../_shared/wayl.ts";
 
 interface CreateWaylPaymentRequest {
@@ -18,21 +18,18 @@ Deno.serve(async (req: Request) => {
 
   try {
     const auth = await authenticateRequest(req);
-    if (!auth || !auth.sessionId) {
+    if (!auth) {
       return errorResponse("UNAUTHENTICATED", "Valid authenticated session required", 401);
     }
 
-    // Server-side verification of active device session
-    const { data: verifiedSession } = await auth.adminClient
-      .from("verified_device_sessions")
-      .select("id, pharmacy_devices!inner(status)")
-      .eq("user_id", auth.userId)
-      .eq("auth_session_id", auth.sessionId)
-      .is("revoked_at", null)
-      .eq("pharmacy_devices.status", "active")
-      .maybeSingle();
+    // Server-side verification of active Stable Device ID
+    const deviceOk = await verifyActiveDevice(
+      auth.adminClient,
+      auth.userId,
+      auth.deviceId,
+    );
 
-    if (!verifiedSession) {
+    if (!deviceOk) {
       return errorResponse(
         "DEVICE_NOT_VERIFIED",
         "Active bound device verification required",

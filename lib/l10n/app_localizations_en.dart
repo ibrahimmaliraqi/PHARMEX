@@ -244,6 +244,50 @@ class AppLocalizationsEn extends AppLocalizations {
       'A device recovery request is already pending administrative review.';
 
   @override
+  String get sendDeviceChangeRequest => 'Send Device Change Request';
+
+  @override
+  String get deviceChangeStepHint =>
+      'A verification code will be sent to your registered email address to authorize this device.';
+
+  @override
+  String deviceChangeOtpSentMessage(String email) {
+    return 'We sent a 6-digit verification code to $email. Enter it below to authorize this device.';
+  }
+
+  @override
+  String get otpCodeLabel => 'Verification Code (OTP)';
+
+  @override
+  String get otpCodeHint => 'Enter 6-digit code';
+
+  @override
+  String get verifyDeviceChangeBtn => 'Verify & Switch Device';
+
+  @override
+  String get resendOtpCode => 'Resend Code';
+
+  @override
+  String get invalidOtpCode =>
+      'Please enter a valid 6-digit verification code.';
+
+  @override
+  String get errorInvalidOrExpiredOtp =>
+      'The verification code is invalid or expired. Please try again or request a new code.';
+
+  @override
+  String get errorOtpRateLimited =>
+      'Please wait a moment before requesting another verification code.';
+
+  @override
+  String get errorTooManyOtpAttempts =>
+      'Too many incorrect attempts. Please request a new verification code.';
+
+  @override
+  String get deviceChangeSuccessMessage =>
+      'This device has been authorized successfully.';
+
+  @override
   String get deviceStatusBound => 'Authorized & Bound';
 
   @override
@@ -969,6 +1013,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newPasswordLabel => 'New Password';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Enter and confirm your new password to secure your account.';
+
+  @override
+  String get saveNewPassword => 'Save New Password';
 
   @override
   String get passwordUpdated => 'Password updated successfully.';

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pharmex/core/error/error_mapper.dart';
-import 'package:pharmex/core/l10n/l10n_extensions.dart';
 import 'package:pharmex/core/theme/app_colors.dart';
-import 'package:pharmex/core/utils/validators.dart';
+import 'package:pharmex/core/theme/app_spacing.dart';
 import 'package:pharmex/core/widgets/app_button.dart';
-import 'package:pharmex/core/widgets/app_status_badge.dart';
 import 'package:pharmex/core/widgets/app_text_field.dart';
+import 'package:pharmex/l10n/app_localizations.dart';
 import 'package:pharmex/presentation/auth/cubit/auth_cubit.dart';
 import 'package:pharmex/presentation/auth/cubit/auth_state.dart';
-import 'package:pharmex/presentation/auth/pages/login_page.dart';
 
 class DeviceBlockedPage extends StatefulWidget {
   const DeviceBlockedPage({super.key});
@@ -20,86 +19,211 @@ class DeviceBlockedPage extends StatefulWidget {
 
 class _DeviceBlockedPageState extends State<DeviceBlockedPage> {
   final _formKey = GlobalKey<FormState>();
-  final _reasonController = TextEditingController();
+  final _otpController = TextEditingController();
 
   @override
   void dispose() {
-    _reasonController.dispose();
+    _otpController.dispose();
     super.dispose();
+  }
+
+  void _submitVerify() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    context.read<AuthCubit>().verifyDeviceChange(_otpController.text.trim());
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return BlocConsumer<AuthCubit, AuthState>(
-      listener: (context, state) {
-        if (state.recoverySubmitted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.recoveryRequestSubmitted)),
-          );
-        } else if (state.recoveryAlreadyPending) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.recoveryRequestAlreadyPending)),
-          );
-        } else if (state.error != null &&
-            !state.isBusy &&
-            state.status != AuthStatus.deviceBlocked) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(ErrorMapper.localizedMessage(l10n, state.error!)),
-              backgroundColor: AppColors.danger,
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: BlocConsumer<AuthCubit, AuthState>(
+        listener: (context, state) {
+          if (state.error != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  ErrorMapper.localizedMessage(l10n, state.error!),
+                ),
+                backgroundColor: AppColors.danger,
+              ),
+            );
+            context.read<AuthCubit>().clearError();
+          }
+        },
+        builder: (context, state) {
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: AppColors.dangerSoft,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusLg),
+                            ),
+                            child: const Icon(
+                              Icons.phonelink_lock_rounded,
+                              size: 32,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text(
+                          l10n.deviceBlockedTitle,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          l10n.deviceBlockedMessage(
+                            state.blockedDeviceName ?? '—',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        if (!state.deviceChangeOtpSent) ...[
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusMd),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.mark_email_read_outlined,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    l10n.deviceChangeStepHint,
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          AppButton(
+                            label: l10n.sendDeviceChangeRequest,
+                            icon: Icons.send_rounded,
+                            isLoading: state.isBusy,
+                            expanded: true,
+                            onPressed: () =>
+                                context.read<AuthCubit>().requestDeviceChange(),
+                          ),
+                        ] else ...[
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusMd),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_outlined,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    l10n.deviceChangeOtpSentMessage(
+                                      state.deviceChangeEmail ?? '',
+                                    ),
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AppTextField(
+                                  label: l10n.otpCodeLabel,
+                                  hintText: l10n.otpCodeHint,
+                                  controller: _otpController,
+                                  prefixIcon: Icons.pin_outlined,
+                                  keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.done,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(6),
+                                  ],
+                                  validator: (value) {
+                                    final trimmed = (value ?? '').trim();
+                                    if (trimmed.length != 6) {
+                                      return l10n.invalidOtpCode;
+                                    }
+                                    return null;
+                                  },
+                                  onFieldSubmitted: (_) => _submitVerify(),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                                AppButton(
+                                  label: l10n.verifyDeviceChangeBtn,
+                                  icon: Icons.verified_user_outlined,
+                                  isLoading: state.isBusy,
+                                  expanded: true,
+                                  onPressed: _submitVerify,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                AppButton(
+                                  label: l10n.resendOtpCode,
+                                  variant: AppButtonVariant.secondary,
+                                  icon: Icons.refresh_rounded,
+                                  isLoading: state.isBusy,
+                                  expanded: true,
+                                  onPressed: () => context
+                                      .read<AuthCubit>()
+                                      .requestDeviceChange(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppSpacing.md),
+                        TextButton(
+                          onPressed: state.isBusy
+                              ? null
+                              : () => context.read<AuthCubit>().signOut(),
+                          child: Text(l10n.signOut),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           );
-        }
-      },
-      builder: (context, state) {
-        final deviceLabel = state.blockedDeviceName ?? 'Primary Device';
-        return AuthPageFrame(
-          title: l10n.deviceBlockedTitle,
-          subtitle: l10n.deviceBlockedMessage(deviceLabel),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppStatusBadge(
-                  label: deviceLabel,
-                  tone: AppStatusTone.danger,
-                  icon: Icons.phonelink_lock_rounded,
-                ),
-                const SizedBox(height: 18),
-                AppTextField(
-                  label: l10n.deviceRecoveryReasonLabel,
-                  hintText: l10n.deviceRecoveryReasonHint,
-                  controller: _reasonController,
-                  maxLines: 3,
-                  validator: (v) => AppValidators.requiredField(v, l10n),
-                ),
-                const SizedBox(height: 18),
-                AppButton(
-                  label: l10n.submitRecoveryRequest,
-                  expanded: true,
-                  isLoading: state.isBusy,
-                  icon: Icons.lock_reset_rounded,
-                  onPressed: () {
-                    if (!(_formKey.currentState?.validate() ?? false)) return;
-                    context
-                        .read<AuthCubit>()
-                        .submitDeviceRecoveryRequest(_reasonController.text);
-                  },
-                ),
-                const SizedBox(height: 12),
-                AppButton(
-                  label: l10n.signOut,
-                  variant: AppButtonVariant.secondary,
-                  expanded: true,
-                  onPressed: () => context.read<AuthCubit>().signOut(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }

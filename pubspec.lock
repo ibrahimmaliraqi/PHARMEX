@@ -113,6 +113,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  change_app_package_name:
+    dependency: "direct main"
+    description:
+      name: change_app_package_name
+      sha256: "8e43b754fe960426904d77ed4c62fa8c9834deaf6e293ae40963fa447482c4c5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.0"
   characters:
     dependency: transitive
     description:
@@ -1074,6 +1082,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.10.2"
+  stable_device_id:
+    dependency: "direct main"
+    description:
+      name: stable_device_id
+      sha256: a50542fb09d2898b8f116e712fe29e623a1d71f20befeae8abdee0393ba30cf7
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   stack_trace:
     dependency: transitive
     description:

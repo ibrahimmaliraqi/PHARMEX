@@ -243,6 +243,48 @@ class AppLocalizationsAr extends AppLocalizations {
       'يوجد طلب استعادة جهاز قيد المراجعة الإدارية حالياً.';
 
   @override
+  String get sendDeviceChangeRequest => 'إرسال طلب تغيير الجهاز';
+
+  @override
+  String get deviceChangeStepHint =>
+      'سيتم إرسال رمز تحقق إلى بريدك الإلكتروني المسجل لاعتماد هذا الجهاز.';
+
+  @override
+  String deviceChangeOtpSentMessage(String email) {
+    return 'أرسلنا رمز تحقق مكوناً من 6 أرقام إلى $email. أدخله أدناه لاعتماد هذا الجهاز.';
+  }
+
+  @override
+  String get otpCodeLabel => 'رمز التحقق (OTP)';
+
+  @override
+  String get otpCodeHint => 'أدخل الرمز المكون من 6 أرقام';
+
+  @override
+  String get verifyDeviceChangeBtn => 'تحقق وبدّل الجهاز';
+
+  @override
+  String get resendOtpCode => 'إعادة إرسال الرمز';
+
+  @override
+  String get invalidOtpCode => 'يرجى إدخال رمز تحقق صحيح مكون من 6 أرقام.';
+
+  @override
+  String get errorInvalidOrExpiredOtp =>
+      'رمز التحقق غير صحيح أو منتهي الصلاحية. يرجى المحاولة مرة أخرى أو طلب رمز جديد.';
+
+  @override
+  String get errorOtpRateLimited =>
+      'يرجى الانتظار قليلاً قبل طلب رمز تحقق جديد.';
+
+  @override
+  String get errorTooManyOtpAttempts =>
+      'تم تجاوز الحد المسموح من المحاولات الخاطئة. يرجى طلب رمز تحقق جديد.';
+
+  @override
+  String get deviceChangeSuccessMessage => 'تم اعتماد هذا الجهاز بنجاح.';
+
+  @override
   String get deviceStatusBound => 'موثق ومربوط';
 
   @override
@@ -963,6 +1005,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newPasswordLabel => 'كلمة المرور الجديدة';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'أدخل كلمة المرور الجديدة وأكّدها لتأمين حسابك.';
+
+  @override
+  String get saveNewPassword => 'حفظ كلمة المرور الجديدة';
 
   @override
   String get passwordUpdated => 'تم تحديث كلمة المرور بنجاح.';

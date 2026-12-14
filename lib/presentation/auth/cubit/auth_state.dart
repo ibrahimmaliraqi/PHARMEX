@@ -8,6 +8,7 @@ enum AuthStatus {
   needsOnboarding,
   unauthenticated,
   emailVerificationPending,
+  passwordRecovery,
   deviceBlocked,
   needsPharmacySetup,
   authenticated,
@@ -23,9 +24,11 @@ class AuthState extends Equatable {
     this.subscription = const PharmacySubscription.none(),
     this.pendingEmail,
     this.blockedDeviceName,
+    this.deviceChangeRequestId,
+    this.deviceChangeEmail,
+    this.deviceChangeExpiresAt,
+    this.deviceChangeOtpSent = false,
     this.error,
-    this.recoverySubmitted = false,
-    this.recoveryAlreadyPending = false,
     this.passwordResetSent = false,
   });
 
@@ -37,9 +40,11 @@ class AuthState extends Equatable {
   final PharmacySubscription subscription;
   final String? pendingEmail;
   final String? blockedDeviceName;
+  final String? deviceChangeRequestId;
+  final String? deviceChangeEmail;
+  final DateTime? deviceChangeExpiresAt;
+  final bool deviceChangeOtpSent;
   final Object? error;
-  final bool recoverySubmitted;
-  final bool recoveryAlreadyPending;
   final bool passwordResetSent;
 
   bool get hasActiveSubscription => subscription.isActive;
@@ -53,10 +58,13 @@ class AuthState extends Equatable {
     PharmacySubscription? subscription,
     String? pendingEmail,
     String? blockedDeviceName,
+    String? deviceChangeRequestId,
+    String? deviceChangeEmail,
+    DateTime? deviceChangeExpiresAt,
+    bool? deviceChangeOtpSent,
+    bool clearDeviceChange = false,
     Object? error,
     bool clearError = false,
-    bool? recoverySubmitted,
-    bool? recoveryAlreadyPending,
     bool? passwordResetSent,
   }) {
     return AuthState(
@@ -68,27 +76,38 @@ class AuthState extends Equatable {
       subscription: subscription ?? this.subscription,
       pendingEmail: pendingEmail ?? this.pendingEmail,
       blockedDeviceName: blockedDeviceName ?? this.blockedDeviceName,
+      deviceChangeRequestId: clearDeviceChange
+          ? null
+          : (deviceChangeRequestId ?? this.deviceChangeRequestId),
+      deviceChangeEmail: clearDeviceChange
+          ? null
+          : (deviceChangeEmail ?? this.deviceChangeEmail),
+      deviceChangeExpiresAt: clearDeviceChange
+          ? null
+          : (deviceChangeExpiresAt ?? this.deviceChangeExpiresAt),
+      deviceChangeOtpSent: clearDeviceChange
+          ? false
+          : (deviceChangeOtpSent ?? this.deviceChangeOtpSent),
       error: clearError ? null : (error ?? this.error),
-      recoverySubmitted: recoverySubmitted ?? this.recoverySubmitted,
-      recoveryAlreadyPending:
-          recoveryAlreadyPending ?? this.recoveryAlreadyPending,
       passwordResetSent: passwordResetSent ?? this.passwordResetSent,
     );
   }
 
   @override
   List<Object?> get props => [
-    status,
-    isBusy,
-    profile,
-    pharmacy,
-    boundDevice,
-    subscription,
-    pendingEmail,
-    blockedDeviceName,
-    error,
-    recoverySubmitted,
-    recoveryAlreadyPending,
-    passwordResetSent,
-  ];
+        status,
+        isBusy,
+        profile,
+        pharmacy,
+        boundDevice,
+        subscription,
+        pendingEmail,
+        blockedDeviceName,
+        deviceChangeRequestId,
+        deviceChangeEmail,
+        deviceChangeExpiresAt,
+        deviceChangeOtpSent,
+        error,
+        passwordResetSent,
+      ];
 }

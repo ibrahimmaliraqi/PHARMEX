@@ -11,6 +11,12 @@ class AuthRepositoryImpl implements AuthRepository {
   final SupabaseClient _client;
   final DeviceIdentityService _deviceIdentity;
 
+  Future<DeviceCredentials> _syncDeviceHeader() async {
+    final creds = await _deviceIdentity.getDeviceCredentials();
+    _client.headers = {..._client.headers, 'x-device-id': creds.deviceId};
+    return creds;
+  }
+
   @override
   Future<AuthSessionBundle?> restoreSession() async {
     final session = _client.auth.currentSession;
@@ -20,7 +26,7 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     try {
-      final device = await _verifyOrRegisterDevice(user.id);
+      final device = await _verifyOrRegisterDevice();
       return await _loadSessionBundle(user, device);
     } on DeviceUnauthorizedException {
       rethrow;
@@ -52,7 +58,7 @@ class AuthRepositoryImpl implements AuthRepository {
         throw const UnauthorizedException('INVALID_CREDENTIALS');
       }
 
-      final device = await _verifyOrRegisterDevice(user.id);
+      final device = await _verifyOrRegisterDevice();
       return await _loadSessionBundle(user, device);
     } catch (e) {
       throw ErrorMapper.mapException(e);
@@ -87,7 +93,7 @@ class AuthRepositoryImpl implements AuthRepository {
         return const SignUpResult(emailConfirmationRequired: true);
       }
 
-      final device = await _verifyOrRegisterDevice(user.id);
+      final device = await _verifyOrRegisterDevice();
       final bundle = await _loadSessionBundle(user, device);
       return SignUpResult(
         emailConfirmationRequired: false,
@@ -103,7 +109,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _client.auth.resend(
         type: OtpType.signup,
-        emailRedirectTo: 'io.pharmex.app://login-callback/',
+        emailRedirectTo: 'com.dawexa.pharmacy://login-callback',
         email: email.trim(),
       );
     } catch (e) {
@@ -116,7 +122,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _client.auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: 'io.pharmex.app://login-callback/',
+        redirectTo: 'com.dawexa.pharmacy://login-callback',
       );
     } catch (e) {
       throw ErrorMapper.mapException(e);
@@ -133,22 +139,59 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<bool> submitDeviceRecoveryRequest({required String reason}) async {
+  Future<DeviceChangeRequestResult> requestDeviceChange() async {
     try {
-      final creds = await _deviceIdentity.getOrCreateDeviceCredentials();
+      final creds = await _syncDeviceHeader();
       final res = await _client.functions.invoke(
         'device-guard',
         body: {
-          'action': 'request_recovery',
+          'action': 'request_device_change',
           'deviceId': creds.deviceId,
           'deviceName': creds.deviceName,
           'platform': creds.platform,
-          'deviceFingerprintHash': creds.fingerprintHash,
-          'reason': reason.trim(),
+          'osVersion': creds.osVersion,
+          'appVersion': creds.appVersion,
         },
       );
-      final data = res.data as Map<String, dynamic>? ?? const {};
-      return data['alreadyPending'] == true;
+      final data = res.data as Map<String, dynamic>;
+      return DeviceChangeRequestResult(
+        requestId: data['requestId'].toString(),
+        email: (data['email'] ?? '').toString(),
+        expiresAt: DateTime.parse(data['expiresAt'].toString()),
+      );
+    } catch (e) {
+      throw ErrorMapper.mapException(e);
+    }
+  }
+
+  @override
+  Future<AuthSessionBundle> verifyDeviceChange({
+    required String requestId,
+    required String otpCode,
+  }) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        throw const UnauthorizedException();
+      }
+      final creds = await _syncDeviceHeader();
+      final res = await _client.functions.invoke(
+        'device-guard',
+        body: {
+          'action': 'verify_device_change',
+          'requestId': requestId.trim(),
+          'otpCode': otpCode.trim(),
+          'deviceId': creds.deviceId,
+        },
+      );
+
+      final data = res.data as Map<String, dynamic>;
+      final deviceMap = data['device'];
+      final device = deviceMap is Map<String, dynamic>
+          ? BoundDeviceInfo.fromJson(deviceMap)
+          : null;
+
+      return await _loadSessionBundle(user, device);
     } catch (e) {
       throw ErrorMapper.mapException(e);
     }
@@ -186,6 +229,11 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Stream<bool> get onPasswordRecovery => _client.auth.onAuthStateChange
+      .where((event) => event.event == AuthChangeEvent.passwordRecovery)
+      .map((_) => true);
+
+  @override
   Future<void> updatePassword(String newPassword) async {
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
@@ -194,47 +242,21 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
-  Future<BoundDeviceInfo?> _verifyOrRegisterDevice(String userId) async {
-    final creds = await _deviceIdentity.getOrCreateDeviceCredentials();
-
-    final challengeRes = await _client.functions.invoke(
-      'device-guard',
-      body: {'action': 'challenge'},
-    );
-    final challengeData = challengeRes.data as Map<String, dynamic>;
-    final challenge = challengeData['challenge'] as String;
-    final challengeProof = challengeData['challengeProof'] as String;
-
-    final signature = await _deviceIdentity.signChallenge(
-      challenge: challenge,
-      userId: userId,
-      deviceId: creds.deviceId,
-    );
-
+  Future<BoundDeviceInfo?> _verifyOrRegisterDevice() async {
+    final creds = await _syncDeviceHeader();
     final verifyRes = await _client.functions.invoke(
       'device-guard',
       body: {
         'action': 'verify_or_register',
         'deviceId': creds.deviceId,
-        'devicePublicKey': creds.publicKeyBase64,
-        'deviceFingerprintHash': creds.fingerprintHash,
-        'deviceToken': ?creds.deviceToken,
         'deviceName': creds.deviceName,
         'platform': creds.platform,
         'osVersion': creds.osVersion,
         'appVersion': creds.appVersion,
-        'challenge': challenge,
-        'challengeProof': challengeProof,
-        'signature': signature,
       },
     );
 
     final verifyData = verifyRes.data as Map<String, dynamic>;
-    final newToken = verifyData['deviceToken']?.toString();
-    if (newToken != null && newToken.isNotEmpty) {
-      await _deviceIdentity.saveServerDeviceToken(newToken);
-    }
-
     final deviceMap = verifyData['device'];
     if (deviceMap is Map<String, dynamic>) {
       return BoundDeviceInfo.fromJson(deviceMap);

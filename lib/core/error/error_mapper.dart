@@ -75,8 +75,6 @@ class ErrorMapper {
               registeredDeviceName:
                   errDetails?['registeredDeviceName']?.toString(),
               registeredPlatform: errDetails?['registeredPlatform']?.toString(),
-              sameFingerprintReinstall:
-                  errDetails?['sameFingerprintReinstall'] == true,
             );
           }
           if (code == 'PAYMENT_GATEWAY_NOT_CONFIGURED') {
@@ -123,6 +121,17 @@ class ErrorMapper {
       return l10n.deviceBlockedMessage(
         mapped.registeredDeviceName ?? 'Unknown Device',
       );
+    }
+    if (mapped.code == 'INVALID_OTP' ||
+        mapped.code == 'OTP_EXPIRED' ||
+        mapped.code == 'DEVICE_CHANGE_ALREADY_USED') {
+      return l10n.errorInvalidOrExpiredOtp;
+    }
+    if (mapped.code == 'TOO_MANY_ATTEMPTS') {
+      return l10n.errorTooManyOtpAttempts;
+    }
+    if (mapped.code == 'OTP_RATE_LIMITED') {
+      return l10n.errorOtpRateLimited;
     }
     if (mapped.message.isNotEmpty && mapped.code != 'UNKNOWN') {
       return mapped.message;

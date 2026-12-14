@@ -369,6 +369,8 @@ class TestHarness {
     final prefs = await SharedPreferences.getInstance();
 
     final authRepo = MockAuthRepository();
+    when(() => authRepo.onPasswordRecovery)
+        .thenAnswer((_) => const Stream.empty());
     final pharmacyRepo = MockPharmacyRepository();
     final medRepo = MockMedicineRepository();
     final invRepo = MockInventoryRepository();
