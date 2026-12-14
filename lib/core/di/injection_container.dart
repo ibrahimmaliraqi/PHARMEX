@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:pharmex/core/l10n/locale_cubit.dart';
+import 'package:pharmex/core/notifications/notification_service.dart';
 import 'package:pharmex/core/security/device_identity_service.dart';
 import 'package:pharmex/core/theme/theme_cubit.dart';
 import 'package:pharmex/data/repositories/app_update_repository_impl.dart';
@@ -8,6 +9,7 @@ import 'package:pharmex/data/repositories/auth_repository_impl.dart';
 import 'package:pharmex/data/repositories/dashboard_repository_impl.dart';
 import 'package:pharmex/data/repositories/inventory_repository_impl.dart';
 import 'package:pharmex/data/repositories/medicine_repository_impl.dart';
+import 'package:pharmex/data/repositories/notification_repository_impl.dart';
 import 'package:pharmex/data/repositories/pharmacy_repository_impl.dart';
 import 'package:pharmex/data/repositories/pos_repository_impl.dart';
 import 'package:pharmex/data/repositories/subscription_repository_impl.dart';
@@ -16,6 +18,7 @@ import 'package:pharmex/domain/repositories/auth_repository.dart';
 import 'package:pharmex/domain/repositories/dashboard_repository.dart';
 import 'package:pharmex/domain/repositories/inventory_repository.dart';
 import 'package:pharmex/domain/repositories/medicine_repository.dart';
+import 'package:pharmex/domain/repositories/notification_repository.dart';
 import 'package:pharmex/domain/repositories/pharmacy_repository.dart';
 import 'package:pharmex/domain/repositories/pos_repository.dart';
 import 'package:pharmex/domain/repositories/subscription_repository.dart';
@@ -23,6 +26,7 @@ import 'package:pharmex/presentation/auth/cubit/auth_cubit.dart';
 import 'package:pharmex/presentation/dashboard/cubit/dashboard_cubit.dart';
 import 'package:pharmex/presentation/inventory/cubit/inventory_cubit.dart';
 import 'package:pharmex/presentation/medicines/cubit/medicines_cubit.dart';
+import 'package:pharmex/presentation/notifications/cubit/notification_cubit.dart';
 import 'package:pharmex/presentation/pos/cubit/pos_cubit.dart';
 import 'package:pharmex/presentation/reports/cubit/reports_cubit.dart';
 import 'package:pharmex/presentation/subscriptions/cubit/subscription_cubit.dart';
@@ -104,5 +108,14 @@ Future<void> configureDependencies() async {
     )
     ..registerLazySingleton<AppUpdateCubit>(
       () => AppUpdateCubit(sl<AppUpdateRepository>(), sl<SharedPreferences>()),
+    )
+    ..registerLazySingleton<NotificationService>(
+      () => NotificationService(sl<SharedPreferences>()),
+    )
+    ..registerLazySingleton<NotificationRepository>(
+      () => NotificationRepositoryImpl(sl<NotificationService>()),
+    )
+    ..registerLazySingleton<NotificationCubit>(
+      () => NotificationCubit(sl<NotificationRepository>()),
     );
 }

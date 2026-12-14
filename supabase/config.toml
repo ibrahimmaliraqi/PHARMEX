@@ -33,3 +33,6 @@ verify_jwt = false
 
 [functions.app-update-check]
 verify_jwt = false
+
+[functions.send-dawexa-notification]
+verify_jwt = true

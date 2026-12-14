@@ -10,6 +10,7 @@ import 'package:pharmex/presentation/auth/cubit/auth_cubit.dart';
 import 'package:pharmex/presentation/dashboard/cubit/dashboard_cubit.dart';
 import 'package:pharmex/presentation/inventory/cubit/inventory_cubit.dart';
 import 'package:pharmex/presentation/medicines/cubit/medicines_cubit.dart';
+import 'package:pharmex/presentation/notifications/cubit/notification_cubit.dart';
 import 'package:pharmex/presentation/pos/cubit/pos_cubit.dart';
 import 'package:pharmex/presentation/reports/cubit/reports_cubit.dart';
 import 'package:pharmex/presentation/subscriptions/cubit/subscription_cubit.dart';
@@ -29,6 +30,7 @@ class PharmexApp extends StatefulWidget {
     this.reportsCubitOverride,
     this.subscriptionCubitOverride,
     this.appUpdateCubitOverride,
+    this.notificationCubitOverride,
     this.skipInitialAuthCheck = false,
   });
 
@@ -42,6 +44,7 @@ class PharmexApp extends StatefulWidget {
   final ReportsCubit? reportsCubitOverride;
   final SubscriptionCubit? subscriptionCubitOverride;
   final AppUpdateCubit? appUpdateCubitOverride;
+  final NotificationCubit? notificationCubitOverride;
   final bool skipInitialAuthCheck;
 
   @override
@@ -51,6 +54,7 @@ class PharmexApp extends StatefulWidget {
 class _PharmexAppState extends State<PharmexApp> {
   late final AuthCubit _authCubit;
   late final AppUpdateCubit? _appUpdateCubit;
+  late final NotificationCubit? _notificationCubit;
   late final AppRouter _appRouter;
 
   @override
@@ -59,9 +63,15 @@ class _PharmexAppState extends State<PharmexApp> {
     _authCubit = widget.authCubitOverride ?? sl<AuthCubit>();
     _appUpdateCubit = widget.appUpdateCubitOverride ??
         (sl.isRegistered<AppUpdateCubit>() ? sl<AppUpdateCubit>() : null);
+    _notificationCubit = widget.notificationCubitOverride ??
+        (sl.isRegistered<NotificationCubit>()
+            ? sl<NotificationCubit>()
+            : null);
     _appRouter = AppRouter(_authCubit);
+    _notificationCubit?.attachNavigator((route) => _appRouter.router.go(route));
     if (!widget.skipInitialAuthCheck) {
       _authCubit.initialize();
+      _notificationCubit?.initialize();
     }
   }
 
@@ -97,6 +107,8 @@ class _PharmexAppState extends State<PharmexApp> {
         ),
         if (_appUpdateCubit != null)
           BlocProvider<AppUpdateCubit>.value(value: _appUpdateCubit),
+        if (_notificationCubit != null)
+          BlocProvider<NotificationCubit>.value(value: _notificationCubit),
       ],
       child: BlocBuilder<LocaleCubit, Locale>(
         builder: (context, locale) {
