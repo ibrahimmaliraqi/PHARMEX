@@ -62,7 +62,6 @@ class _PharmexAppState extends State<PharmexApp> {
     _appRouter = AppRouter(_authCubit);
     if (!widget.skipInitialAuthCheck) {
       _authCubit.initialize();
-      _appUpdateCubit?.checkForUpdates();
     }
   }
 

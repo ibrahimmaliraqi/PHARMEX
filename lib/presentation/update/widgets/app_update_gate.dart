@@ -38,8 +38,12 @@ class AppUpdateGate extends StatelessWidget {
           context.read<AppUpdateCubit>().clearLaunchError();
         },
         builder: (context, state) {
-          final showOverlay = state.showPrompt && state.policy != null;
-          final isForce = state.isForceUpdate;
+          final isAuthenticated = context.select<AuthCubit, bool>(
+            (c) => c.state.status == AuthStatus.authenticated,
+          );
+          final showOverlay =
+              isAuthenticated && state.showPrompt && state.policy != null;
+          final isForce = isAuthenticated && state.isForceUpdate;
 
           return PopScope(
             canPop: !isForce,
