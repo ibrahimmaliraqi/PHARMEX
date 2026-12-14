@@ -2,7 +2,7 @@
 name: pharmex
 description: "PHARMEX - Multi-tenant SaaS Pharmacy Management System"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.9+10
 
 environment:
   sdk: ^3.14.0
