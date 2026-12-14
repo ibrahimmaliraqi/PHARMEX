@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.wayl-webhook]
 verify_jwt = false
+
+[functions.app-update-check]
+verify_jwt = false

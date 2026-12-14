@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:pharmex/core/l10n/locale_cubit.dart';
 import 'package:pharmex/core/security/device_identity_service.dart';
 import 'package:pharmex/core/theme/theme_cubit.dart';
+import 'package:pharmex/data/repositories/app_update_repository_impl.dart';
 import 'package:pharmex/data/repositories/auth_repository_impl.dart';
 import 'package:pharmex/data/repositories/dashboard_repository_impl.dart';
 import 'package:pharmex/data/repositories/inventory_repository_impl.dart';
@@ -10,6 +11,7 @@ import 'package:pharmex/data/repositories/medicine_repository_impl.dart';
 import 'package:pharmex/data/repositories/pharmacy_repository_impl.dart';
 import 'package:pharmex/data/repositories/pos_repository_impl.dart';
 import 'package:pharmex/data/repositories/subscription_repository_impl.dart';
+import 'package:pharmex/domain/repositories/app_update_repository.dart';
 import 'package:pharmex/domain/repositories/auth_repository.dart';
 import 'package:pharmex/domain/repositories/dashboard_repository.dart';
 import 'package:pharmex/domain/repositories/inventory_repository.dart';
@@ -24,6 +26,7 @@ import 'package:pharmex/presentation/medicines/cubit/medicines_cubit.dart';
 import 'package:pharmex/presentation/pos/cubit/pos_cubit.dart';
 import 'package:pharmex/presentation/reports/cubit/reports_cubit.dart';
 import 'package:pharmex/presentation/subscriptions/cubit/subscription_cubit.dart';
+import 'package:pharmex/presentation/update/cubit/app_update_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -68,6 +71,9 @@ Future<void> configureDependencies() async {
     ..registerLazySingleton<SubscriptionRepository>(
       () => SubscriptionRepositoryImpl(sl<SupabaseClient>()),
     )
+    ..registerLazySingleton<AppUpdateRepository>(
+      () => AppUpdateRepositoryImpl(sl<SupabaseClient>()),
+    )
     ..registerLazySingleton<LocaleCubit>(() => LocaleCubit(sl<SharedPreferences>()))
     ..registerLazySingleton<ThemeCubit>(() => ThemeCubit(sl<SharedPreferences>()))
     ..registerLazySingleton<AuthCubit>(
@@ -95,5 +101,8 @@ Future<void> configureDependencies() async {
     )
     ..registerFactory<SubscriptionCubit>(
       () => SubscriptionCubit(sl<SubscriptionRepository>()),
+    )
+    ..registerLazySingleton<AppUpdateCubit>(
+      () => AppUpdateCubit(sl<AppUpdateRepository>(), sl<SharedPreferences>()),
     );
 }

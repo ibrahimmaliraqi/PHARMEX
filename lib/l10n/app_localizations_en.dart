@@ -1025,6 +1025,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordUpdated => 'Password updated successfully.';
 
   @override
+  String get updateRequiredTitle => 'Update Required';
+
+  @override
+  String get updateAvailableTitle => 'Update Available';
+
+  @override
+  String get updateRequiredMessage =>
+      'A new version of PHARMEX is required to continue using the app.';
+
+  @override
+  String get updateAvailableMessage =>
+      'A newer version of PHARMEX is available with improvements and bug fixes.';
+
+  @override
+  String get currentVersionLabel => 'Installed Version';
+
+  @override
+  String get latestVersionLabel => 'Latest Version';
+
+  @override
+  String get whatsNewLabel => 'What\'s New';
+
+  @override
+  String get updateNowBtn => 'Update Now';
+
+  @override
+  String get laterBtn => 'Later';
+
+  @override
+  String get updateLaunchFailed =>
+      'Could not open the update link. Please try again.';
+
+  @override
   String get errorNetwork =>
       'Network connection failed. Please check your internet connection.';
 

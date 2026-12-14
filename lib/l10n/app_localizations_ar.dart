@@ -1017,6 +1017,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get passwordUpdated => 'تم تحديث كلمة المرور بنجاح.';
 
   @override
+  String get updateRequiredTitle => 'تحديث إجباري مطلوب';
+
+  @override
+  String get updateAvailableTitle => 'يتوفر تحديث جديد';
+
+  @override
+  String get updateRequiredMessage =>
+      'يلزم تحديث تطبيق PHARMEX إلى الإصدار الجديد للاستمرار في استخدام التطبيق.';
+
+  @override
+  String get updateAvailableMessage =>
+      'يتوفر إصدار أحدث من تطبيق PHARMEX يتضمن تحسينات وإصلاحات مهمة.';
+
+  @override
+  String get currentVersionLabel => 'الإصدار المثبّت';
+
+  @override
+  String get latestVersionLabel => 'الإصدار الجديد';
+
+  @override
+  String get whatsNewLabel => 'أهم التحسينات والإصلاحات';
+
+  @override
+  String get updateNowBtn => 'تحديث الآن';
+
+  @override
+  String get laterBtn => 'لاحقاً';
+
+  @override
+  String get updateLaunchFailed =>
+      'تعذّر فتح رابط التحديث. يرجى المحاولة مرة أخرى.';
+
+  @override
   String get errorNetwork =>
       'تعذّر الاتصال بالشبكة. يرجى التحقق من اتصال الإنترنت.';
 

@@ -8,9 +8,9 @@
         android:required="false" />
 
     <application
-        android:label="PHARMEX"
+        android:label="DAWEXA"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/launcher_icon">
 
         <activity
             android:name=".MainActivity"

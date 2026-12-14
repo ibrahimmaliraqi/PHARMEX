@@ -13,6 +13,8 @@ import 'package:pharmex/presentation/medicines/cubit/medicines_cubit.dart';
 import 'package:pharmex/presentation/pos/cubit/pos_cubit.dart';
 import 'package:pharmex/presentation/reports/cubit/reports_cubit.dart';
 import 'package:pharmex/presentation/subscriptions/cubit/subscription_cubit.dart';
+import 'package:pharmex/presentation/update/cubit/app_update_cubit.dart';
+import 'package:pharmex/presentation/update/widgets/app_update_gate.dart';
 
 class PharmexApp extends StatefulWidget {
   const PharmexApp({
@@ -26,6 +28,7 @@ class PharmexApp extends StatefulWidget {
     this.posCubitOverride,
     this.reportsCubitOverride,
     this.subscriptionCubitOverride,
+    this.appUpdateCubitOverride,
     this.skipInitialAuthCheck = false,
   });
 
@@ -38,6 +41,7 @@ class PharmexApp extends StatefulWidget {
   final PosCubit? posCubitOverride;
   final ReportsCubit? reportsCubitOverride;
   final SubscriptionCubit? subscriptionCubitOverride;
+  final AppUpdateCubit? appUpdateCubitOverride;
   final bool skipInitialAuthCheck;
 
   @override
@@ -46,15 +50,19 @@ class PharmexApp extends StatefulWidget {
 
 class _PharmexAppState extends State<PharmexApp> {
   late final AuthCubit _authCubit;
+  late final AppUpdateCubit? _appUpdateCubit;
   late final AppRouter _appRouter;
 
   @override
   void initState() {
     super.initState();
     _authCubit = widget.authCubitOverride ?? sl<AuthCubit>();
+    _appUpdateCubit = widget.appUpdateCubitOverride ??
+        (sl.isRegistered<AppUpdateCubit>() ? sl<AppUpdateCubit>() : null);
     _appRouter = AppRouter(_authCubit);
     if (!widget.skipInitialAuthCheck) {
       _authCubit.initialize();
+      _appUpdateCubit?.checkForUpdates();
     }
   }
 
@@ -88,6 +96,8 @@ class _PharmexAppState extends State<PharmexApp> {
           create: (_) =>
               widget.subscriptionCubitOverride ?? sl<SubscriptionCubit>(),
         ),
+        if (_appUpdateCubit != null)
+          BlocProvider<AppUpdateCubit>.value(value: _appUpdateCubit),
       ],
       child: BlocBuilder<LocaleCubit, Locale>(
         builder: (context, locale) {
@@ -103,6 +113,11 @@ class _PharmexAppState extends State<PharmexApp> {
                 darkTheme: AppTheme.dark(locale.languageCode),
                 themeMode: themeMode,
                 routerConfig: _appRouter.router,
+                builder: (context, child) {
+                  final content = child ?? const SizedBox.shrink();
+                  if (_appUpdateCubit == null) return content;
+                  return AppUpdateGate(child: content);
+                },
               );
             },
           );

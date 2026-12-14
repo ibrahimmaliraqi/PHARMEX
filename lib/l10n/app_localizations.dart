@@ -2012,6 +2012,66 @@ abstract class AppLocalizations {
   /// **'Password updated successfully.'**
   String get passwordUpdated;
 
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Required'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Available'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateRequiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of PHARMEX is required to continue using the app.'**
+  String get updateRequiredMessage;
+
+  /// No description provided for @updateAvailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer version of PHARMEX is available with improvements and bug fixes.'**
+  String get updateAvailableMessage;
+
+  /// No description provided for @currentVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed Version'**
+  String get currentVersionLabel;
+
+  /// No description provided for @latestVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest Version'**
+  String get latestVersionLabel;
+
+  /// No description provided for @whatsNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s New'**
+  String get whatsNewLabel;
+
+  /// No description provided for @updateNowBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Now'**
+  String get updateNowBtn;
+
+  /// No description provided for @laterBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get laterBtn;
+
+  /// No description provided for @updateLaunchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the update link. Please try again.'**
+  String get updateLaunchFailed;
+
   /// No description provided for @errorNetwork.
   ///
   /// In en, this message translates to:
